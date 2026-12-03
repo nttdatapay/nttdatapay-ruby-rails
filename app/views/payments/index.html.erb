@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%= csrf_meta_tags %>
+  <title>Atom Payment Gateway - Rails</title>
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  <script src="https://pgtest.atomtech.in/staticdata/ots/js/atomcheckout.js"></script>
+</head>
+<body>
+  <main class="container my-5">
+    <h3>Merchant Shop</h3>
+    <p>Transaction ID: <span id="txn-id">Generated when you click Pay Now</span></p>
+    <p>Amount: ₹1.00</p>
+    <button id="pay-now" class="btn btn-primary" type="button">Pay Now</button>
+    <div id="status" class="mt-3" role="status" aria-live="polite"></div>
+    <pre id="api-response" class="mt-3 p-3 bg-light" style="white-space: pre-wrap;"></pre>
+  </main>
+
+  <script>
+    const payButton = document.getElementById("pay-now");
+    const statusBox = document.getElementById("status");
+    const responseBox = document.getElementById("api-response");
+
+    payButton.addEventListener("click", async () => {
+      payButton.disabled = true;
+      statusBox.textContent = "Requesting payment token from Atom...";
+      responseBox.textContent = "";
+
+      try {
+        const response = await fetch("<%= payments_auth_path %>", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content
+          },
+          body: JSON.stringify({
+            amount: "1",
+            email: "test.user@gmail.com",
+            mobile: "8888888888"
+          })
+        });
+
+        const result = await response.json();
+        responseBox.textContent = JSON.stringify(result, null, 2);
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || "Unable to create payment session");
+        }
+
+        document.getElementById("txn-id").textContent = result.txnId;
+        statusBox.textContent = "Payment token created. Opening Atom checkout...";
+
+        if (typeof AtomPaynetz === "undefined") {
+          throw new Error("Atom checkout script did not load");
+        }
+
+        const options = {
+          atomTokenId: result.atomTokenId,
+          merchId: result.merchId,
+          custEmail: "test.user@gmail.com",
+          custMobile: "8888888888",
+          returnUrl: "<%= atom_response_url %>"
+        };
+        new AtomPaynetz(options, result.environment || "uat");
+      } catch (error) {
+        statusBox.textContent = "Error: " + error.message;
+        payButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
