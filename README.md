@@ -1,4 +1,4 @@
-# Atom Payment Gateway Integration
+# NTT DATA Payment Gateway Integration
 
 Simple integration guide for Atom Payment Gateway in Rails.
 
